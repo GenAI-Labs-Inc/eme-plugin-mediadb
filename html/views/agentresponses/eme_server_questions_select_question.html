@@ -1,0 +1,68 @@
+## Confirmation for eme_server_questions. Start, or any reply, runs eme_server_questions_welcome
+<div class="ai-welcome ai-confirm">
+	<h5 class="mb-1">[[Answer Questions]]</h5>
+	<messageplain>[[Answer Questions]]: [[I will answer questions using the files and records in your library.]]</messageplain>
+
+  <div class="chatter-guides mb-1">
+	#if($statuses)
+		<span class="text-muted">[[You can ask questions about]]:</span>
+		#foreach($status in $statuses)
+			#set($groupedby = $status.getViewData())
+			
+			#ifnull($groupedby)
+				#set($groupedby = $mediaarchive.getCachedData("module", $status.getSearchType()) )
+			#end
+		<span class="chatter-guide #if($status.isReady()) success #end me-2">
+			#if($status.isReady())
+			<i class="bi bi-check-lg me-1"></i> #text($groupedby) <span>($status.getCountTotal())</span>
+			#else
+			<i class="fas fa-spinner fa-spin me-1"></i> #text($groupedby) <span>($status.getCountPending() / $status.getCountTotal())</span>
+			#end
+		</span>
+		#end
+	#else
+		[[No embedded documents found]]
+		<messageplain>[[No embedded documents found]]</messageplain>
+	#end
+  </div>
+  
+  #ifnotnull($suggestions)
+	  #if(!$suggestions.isEmpty())
+	  <div class="d-flex flex-column">
+	    <strong class="ai-suggestions-title mb-1">[[Example questions]]:</strong>
+	    <messageplain>[[Example questions]]:</messageplain>
+	    <ul class="ai-suggestions">
+	      #foreach( $suggestion in $suggestions )
+            <li class="ai-suggestion autoprefixchatmsg" 
+                    data-prefix="$suggestion.prompt"
+                    data-functionname="${scenario.id}_ask">
+                $suggestion.prompt
+            </li>
+            <messageplain>$suggestion.prompt</messageplain>
+	      #end
+	    </ul>
+	  </div>
+	  #end
+  #end
+
+  #ifnull($suggestions)
+      <div id="aiquestionforom${channel.getId()}">
+        <form method="post" 
+            class="ajaxform"
+            data-targetdiv="aiquestionforom${channel.getId()}"
+            action="$applink/views/modules/${agentcontext.entitymoduleid}/editors/entitychat/chatterbox/changescenario.html">
+            <input name="context_userquery" class="form-control form-control-sm grabfocus"  
+            autocomplete="off" placeholder="[[Search]]..." data-width="100%"  
+            value="$!{userquery}" autofocus 
+            style="min-width: 300px;" />
+            <input type="hidden" name="channel" value="$!{channel.getId()}" />
+            <input type="hidden" name="currentscenario" value="${scenario.id}" />
+            <input type="hidden" name="functionname" value="${scenario.id}_ask" />
+            <a href="#" class="btn btn-cta submitform">[[Next]]</a>
+        </form>	
+    </div>
+  #end
+
+
+
+</div>

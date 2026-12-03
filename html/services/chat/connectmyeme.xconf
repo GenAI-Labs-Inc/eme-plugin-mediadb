@@ -1,0 +1,11 @@
+<page>
+
+
+  <path-action name="FinderModule.loadEmeProfile" />
+
+  <property name="module">emeprofile</property>
+  <path-action name="ChatModule.loadChatChannel" />
+  <path-action name="AgentModule.loadAgentContext" />
+
+  <path-action name="AgentModule.sendWelcomeIfNeeded" />
+</page>

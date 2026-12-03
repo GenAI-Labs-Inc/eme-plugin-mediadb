@@ -1,0 +1,19 @@
+{
+  "response": {
+    "status": "ok"#if($user),
+    "userid": "$user.id"#end
+  },
+  "categories": [
+    {
+      "id": "all",
+      "name": "All"
+    },
+    #foreach($category in $categories)
+      #if($foreach.count > 1),#end
+      {
+        "id": #jesc($category.id),
+        "name": #jesc($category.name)
+      }
+    #end
+  ]
+}

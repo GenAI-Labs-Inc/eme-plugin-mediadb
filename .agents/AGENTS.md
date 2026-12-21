@@ -30,6 +30,44 @@ AI provider config lives as data under `html/ai`.
 - `html/media/services/` Media-specific service handlers
 - `html/samples/` Example client code (jQuery, static) for calling the API
 
+- `html/views/agentresponses/` Velocity templates for agent chat replies, rendered by
+  `BaseLlmConnection.renderLocalAction` (`plugins/finder`), which prefers `<name>.json` over
+  `<name>.html`. A sibling `<name>.xconf` applies to either. See "Agent Response Format" below.
+
+### Agent Response Format
+
+`views/agentresponses/*.json` is one hybrid document read by both the web chat
+(`community/.../htmleditor/htmleditor.js`, the `.quill-delta` livequery + `parseForm`) and the
+Flutter app (`eme_app_sdk` `ChatMessage.fromJson`, `DeltaViewer`, the form bubble):
+
+```json
+{
+  "messageplain": "Plain text for the chat list preview, notifications and the LLM's follow-up context",
+  "ops": [ Quill Delta ops; must end with an op whose insert ends in "\n" ],
+  "formAttr": { "action": "...", "method": "post", "class": "ajaxform", "data-targetdiv": "changescenario" },
+  "form": [ { "type": "text|textarea|hidden|select|checkbox|datetime-local|...", "name": "...", "label": "...", "value": "...", "options": [...] } ],
+  "submitLabel": "[[Search]]",
+  "append": "<div id='changescenario'></div>"
+}
+```
+
+- Form submissions: the submit posts the field values (by field `name`) to `chat/changescenario.json` with an
+  optional standard `formmessageid` (the id of the form message; without it the newest unsubmitted form in the
+  channel with the same `functionname` is used). `AgentModule.saveSubmittedForm` writes each posted value into that
+  message's form field `value`, adds `"submitted": true`, saves it and broadcasts it again (same messageid), so
+  clients render the submitted values as text instead of the form.
+- Only `ops` is required. `messageplain` replaces the HTML `<messageplain>` tag
+  (`BasicLlmResponse.readJsonMessagePlain`); without it the preview says "New message".
+- Clickable actions are link ops. Keep every `data-*` attribute: the app passes them (minus the
+  `data-` prefix) to its tap handler. Keep only the classes the web uses for behaviour (`ajax`,
+  `emdialog`, `autoprefixchatmsg`, `stackedplayer`, `ajaxform`), never styling classes or colors.
+- Escape every dynamic value: `#jrender( "$!value" )` for strings, `#jtext( $data )` for a localized
+  name. Never `#text`/`#esc` (XML escaping) and never a raw `$value` that could hold a quote or newline.
+- Keep `"` out of `[[...]]` translation keys and their translations; use `'` instead.
+- Commas: put one after every op inside `#if`/`#foreach`, and close `ops` with a static op so the
+  last element never has a trailing comma.
+- No image embeds in `ops`: the app has no Quill embed builders. Link to the preview instead.
+
 ### What This Plugin Owns
 
 - The HTTP/JSON contract for the whole system: every `/services/**.json` endpoint
@@ -68,7 +106,8 @@ AI provider config lives as data under `html/ai`.
 
 ### Notes For Agents
 
-- See `plugins/mediadb/html/services/authentication/README.txt` for a worked end-to-end example
-  (request-code -> redeem-code login flow) that mirrors the conventions here.
+- See `plugins/mediadb/html/services/authentication/README.txt` for worked examples and the `mediadb-auth` skill
+  (`.agents/skills/mediadb-auth/SKILL.md`) for the credential model: public keys and application passwords in the
+  system `userkey` table, `bin/refreshtoken.sh` for tokens, no `entermedia.key`.
 - This plugin is the integration surface for external callers (mobile apps, third-party
   integrations, AI agents) — treat any change here as a compatibility-sensitive API change.

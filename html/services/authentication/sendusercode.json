@@ -16,12 +16,13 @@
 		"response": {
 			"status": "error",
 			"error": "$!error"
-		}
+		} 
 	}
 #elseif($commandSucceeded == "ok")
 	{
 		"response": {
 			"status": "ok",
+			"username": "$!username",
 			"email": "$email"
 		}
 	}

@@ -1,0 +1,222 @@
+## Rendered by OpenCodeStatusSkill. $sessionstatus and $pendingform are set while an opencode session runs.
+## The question, form and progress live on the runner's step (sessionstatus.agentJobStep), not $currentagentjobstep.
+## $currentscenario, $answerfunction and $approvefunction keep replies in this job's scenario (see OpenCodeStatusSkill.renderStatus).
+#set( $runnerstep = false )
+#if( $sessionstatus ) #set( $runnerstep = $sessionstatus.getAgentJobStep() ) #end
+#set( $answerstepid = $currentagentjobstep.id )
+#if( $runnerstep ) #set( $answerstepid = $runnerstep.getId() ) #end
+#set( $question = false )
+#if( $sessionstatus ) #set( $question = $sessionstatus.getCurrentQuestion() ) #end
+
+#set( $sessionerror = false )
+#if( $sessionstatus ) #set( $sessionerror = $sessionstatus.getError() ) #end
+#set( $isdone = $agentjob.status == "complete" )
+#if( $sessionstatus && $sessionstatus.isCompleted() && !$sessionstatus.getConfirmationPendingId() ) #set( $isdone = true ) #end
+#set( $isfailed = $agentjob.status == "error" )
+#if( $sessionerror ) #set( $isfailed = true ) #end
+
+#set( $progress = false )
+#if( $runnerstep ) #set( $progress = $runnerstep.get("markdowncontent") ) #end
+#if( !$progress ) #set( $progress = $agentjob.markdowncontent ) #end
+
+<messageplain>#text($agentjob)#if( $pendingform || $question ): $!question#elseif( $isfailed ): [[Failed]]#elseif( $isdone ): [[Completed]]#end</messageplain>
+
+#if( $pendingform )
+  ## ---- opencode is asking for input ----
+  ## Field names are context_{formid}_{key}; OpenCodeAnswerSkill converts them back to typed values
+  #set( $formid = $pendingform.id )
+  <div class="card border-primary my-2 agentjob-prompt">
+    <div class="card-header bg-primary-subtle d-flex align-items-center gap-2 py-2">
+      <i class="bi bi-chat-square-text"></i>
+      <strong>#if( $pendingform.title )#esc($pendingform.title)#else[[Input needed]]#end</strong>
+    </div>
+    <div class="card-body">
+      #if( $question )<div class="mb-3">$!{markdown.render($question)}</div>#end
+      <form class="ajaxform"
+        action="$applink/views/modules/${agentcontext.entitymoduleid}/editors/entitychat/chatterbox/changescenario.html"
+        method="post"
+        data-targetdiv="chatterbox"
+        data-oemaxlevel="1">
+        <input type="hidden" name="channel" value="$!{channel.getId()}" />
+        <input type="hidden" name="currentscenario" value="$!currentscenario" />
+        <input type="hidden" name="functionname" value="$!answerfunction" />
+        <input type="hidden" name="confirmationpendingid" value="$!sessionstatus.getConfirmationPendingId()" />
+        <input type="hidden" name="context_currentagentjobstepid" value="$!answerstepid" />
+        <input type="hidden" name="oemaxlevel" value="1" />
+
+        #foreach( $field in $pendingform.fields )
+          #if( !$field.hidden )
+          #set( $fieldname = "context_${formid}_${field.key}" )
+          #set( $fieldlabel = $field.title )
+          #if( !$fieldlabel ) #set( $fieldlabel = $field.key ) #end
+          #if( $field.description )<div class="form-text">#esc($field.description)</div>#end
+          <div class="mb-3">
+            #if( $field.type == "external" )
+              <a class="btn btn-sm btn-outline-secondary" href="#esc($field.url)" target="_blank" rel="noopener">
+                <i class="bi bi-box-arrow-up-right"></i> #if($field.title)#esc($field.title)#else#esc($field.url)#end
+              </a>
+            #elseif( $field.type == "boolean" )
+              <div class="form-label fw-semibold">#esc($fieldlabel)#if($field.required) <span class="text-danger">*</span>#end</div>
+              <div class="btn-group btn-group-sm" role="group">
+                <input type="radio" class="btn-check" name="$fieldname" id="${fieldname}__yes" value="true" #if($field.default == true)checked#end #if($field.required)required#end />
+                <label class="btn btn-outline-primary" for="${fieldname}__yes">[[Yes]]</label>
+                <input type="radio" class="btn-check" name="$fieldname" id="${fieldname}__no" value="false" #if($field.default == false)checked#end />
+                <label class="btn btn-outline-primary" for="${fieldname}__no">[[No]]</label>
+              </div>
+            #elseif( $field.type == "multiselect" )
+              <div class="form-label fw-semibold">#esc($fieldlabel)#if($field.required) <span class="text-danger">*</span>#end</div>
+              #foreach( $option in $field.options )
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="${fieldname}__$foreach.count" name="${fieldname}__$option.value" value="true"
+                    #if($field.default && $field.default.contains($option.value))checked#end />
+                  <label class="form-check-label" for="${fieldname}__$foreach.count">#esc($option.label)</label>
+                </div>
+              #end
+            #elseif( $field.type == "string" && $field.options && !$field.custom )
+              ## A short list of fixed choices reads better as radio cards; long lists stay a select
+              <div class="form-label fw-semibold">#esc($fieldlabel)#if($field.required) <span class="text-danger">*</span>#end</div>
+              #if( $field.options.size() <= 6 )
+                <div class="list-group">
+                  #foreach( $option in $field.options )
+                    <label class="list-group-item list-group-item-action d-flex gap-2">
+                      <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="$fieldname" value="#esc($option.value)"
+                        #if("$!field.default" == $option.value)checked#end #if($field.required)required#end />
+                      <span>#esc($option.label)#if($option.description)<span class="d-block small text-muted">#esc($option.description)</span>#end</span>
+                    </label>
+                  #end
+                </div>
+              #else
+                <select class="form-select form-select-sm" id="$fieldname" name="$fieldname" #if($field.required)required#end>
+                  <option value=""></option>
+                  #foreach( $option in $field.options )
+                    <option value="#esc($option.value)" #if("$!field.default" == $option.value)selected#end>#esc($option.label)</option>
+                  #end
+                </select>
+              #end
+            #elseif( $field.type == "string" && $field.options && $field.custom )
+              ## Suggested choices with per-option descriptions, but still a free-text field (custom==true)
+              <label class="form-label fw-semibold" for="$fieldname">#esc($fieldlabel)#if($field.required) <span class="text-danger">*</span>#end</label>
+              <input class="form-control form-control-sm mb-2" type="text" id="$fieldname" name="$fieldname"
+                value="#esc("$!field.default")"
+                placeholder="#if($field.placeholder)#esc($field.placeholder)#else[[Choose a suggestion below or type your own]]#end"
+                #if($field.pattern)pattern="#esc($field.pattern)"#end
+                #if($field.required)required#end />
+              <div class="d-flex flex-wrap gap-1">
+                #foreach( $option in $field.options )
+                  <button type="button" class="btn btn-sm btn-outline-secondary text-start" data-value="#esc($option.value)"
+                    #if($option.description)title="#esc($option.description)"#end
+                    onclick="document.getElementById('$fieldname').value=this.getAttribute('data-value')">#esc($option.label)</button>
+                #end
+              </div>
+            #else
+              #set( $inputtype = "text" )
+              #if( $field.type == "number" || $field.type == "integer" ) #set( $inputtype = "number" )
+              #elseif( $field.format == "email" ) #set( $inputtype = "email" )
+              #elseif( $field.format == "uri" ) #set( $inputtype = "url" )
+              #elseif( $field.format == "date" ) #set( $inputtype = "date" )
+              #elseif( $field.format == "date-time" ) #set( $inputtype = "datetime-local" )
+              #end
+              <label class="form-label fw-semibold" for="$fieldname">#esc($fieldlabel)#if($field.required) <span class="text-danger">*</span>#end</label>
+              <input class="form-control form-control-sm" type="$inputtype" id="$fieldname" name="$fieldname"
+                value="#esc("$!field.default")"
+                #if($field.type == "integer")step="1"#elseif($field.type == "number")step="any"#end
+                #if("$!field.minimum" != "")min="$field.minimum"#end
+                #if("$!field.maximum" != "")max="$field.maximum"#end
+                #if($field.placeholder)placeholder="#esc($field.placeholder)"#end
+                #if($field.pattern)pattern="#esc($field.pattern)"#end
+                #if($field.required)required#end
+                #if($field.options) list="${fieldname}__options" #end />
+              #if( $field.options )
+                <datalist id="${fieldname}__options">
+                  #foreach( $option in $field.options )<option value="#esc($option.value)">#esc($option.label)</option>#end
+                </datalist>
+              #end
+            #end
+          </div>
+          #end
+        #end
+        <div class="d-flex justify-content-end">
+          <button type="submit" class="btn btn-sm btn-cta"><i class="bi bi-send"></i> [[Submit]]</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+#elseif( $sessionstatus && $sessionstatus.getConfirmationPendingId() )
+  ## ---- opencode wants to run a tool that needs approval ----
+  <div class="card border-warning my-2 agentjob-prompt">
+    <div class="card-header bg-warning-subtle d-flex align-items-center gap-2 py-2">
+      <i class="bi bi-shield-exclamation"></i>
+      <strong>[[Security approval requested]]</strong>
+      <span class="ms-auto small text-muted">#text($agentjob)</span>
+    </div>
+    <div class="card-body">
+      <div class="mb-3">$!{markdown.render($question)}</div>
+      <div class="d-flex flex-wrap gap-2">
+        #foreach( $decision in ["once","always","reject"] )
+          <a class="ajax btn btn-sm #if($decision == "once")btn-primary#elseif($decision == "always")btn-outline-primary#else btn-outline-danger ms-auto#end"
+            href="$applink/views/modules/${agentcontext.entitymoduleid}/editors/entitychat/chatterbox/changescenario.html"
+            data-targetdiv="chatterbox"
+            data-channel="$!{channel.getId()}"
+            data-currentscenario="$!currentscenario"
+            data-functionname="$!approvefunction"
+            data-context_currentagentjobstepid="$!answerstepid"
+            data-context_decision="$decision"
+            data-oemaxlevel="1">
+            #if($decision == "once")<i class="bi bi-check-lg"></i> [[Approve once]]#elseif($decision == "always")<i class="bi bi-check-all"></i> [[Always approve]]#else<i class="bi bi-x-lg"></i> [[Reject]]#end
+          </a>
+        #end
+      </div>
+    </div>
+  </div>
+
+#elseif( $isfailed )
+  ## ---- failed ----
+  <div class="card border-danger my-2">
+    <div class="card-header bg-danger-subtle d-flex align-items-center gap-2 py-2">
+      <i class="bi bi-x-circle-fill text-danger"></i>
+      <strong>[[Job failed]]</strong>
+      <span class="ms-auto small text-muted">#text($agentjob)</span>
+    </div>
+    <div class="card-body">
+      #if( $sessionerror )<div class="alert alert-danger py-2 small mb-2">#esc($sessionerror)</div>#end
+      $!{markdown.render($progress)}
+    </div>
+  </div>
+
+#elseif( $isdone )
+  ## ---- finished: show the final answer ----
+  #set( $finaloutput = $commandoutput )
+  #if( !$finaloutput ) #set( $finaloutput = $progress ) #end
+  <div class="card border-success my-2">
+    <div class="card-header bg-success-subtle d-flex align-items-center gap-2 py-2">
+      <i class="bi bi-check-circle-fill text-success"></i>
+      <strong>[[Completed]]</strong>
+      <span class="ms-auto small text-muted">#text($agentjob)</span>
+    </div>
+    <div class="card-body">
+      #if( $finaloutput )
+        $!{markdown.render($finaloutput)}
+      #else
+        $!{markdown.render($agentjob.summaryLog())}
+      #end
+    </div>
+    #if( $secondstaken )
+      <div class="card-footer small text-muted py-1"><i class="bi bi-stopwatch"></i> [[Job completed in]] $!{secondstaken} [[seconds]]</div>
+    #end
+  </div>
+
+#else
+  ## ---- still running: show what opencode has said so far ----
+  <div class="card my-2">
+    <div class="card-header d-flex align-items-center gap-2 py-2">
+      <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+      <strong>#if( $agentjob.status == "new" )[[Requested]]#else[[Working]]#end</strong>
+      <span class="badge text-bg-light border">#text( $mediaarchive.getCachedData("jobstatus", $agentjob.status) )</span>
+      <span class="ms-auto small text-muted">#text($agentjob)</span>
+    </div>
+    #if( $progress )
+      <div class="card-body">$!{markdown.render($progress)}</div>
+    #end
+  </div>
+#end

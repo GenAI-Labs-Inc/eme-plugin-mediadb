@@ -4,7 +4,7 @@
 
 	<property name="module">entitytutorial</property>
 	<property name="channeltype">agenttutorchat</property>
-	<property name="startup_scenario">eme_server_tutor</property>
+	<property name="startup_scenario">chat_tutor</property>
 	<path-action name="ChatModule.loadChatChannel" />
 
 	<path-action name="TopicModule.loadTutorialHistory" />

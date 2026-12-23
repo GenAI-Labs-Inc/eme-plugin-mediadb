@@ -1,7 +1,7 @@
 <page>
   <property name="module">entitytutorial</property>
   <property name="channeltype">agenttutorchat</property>
-  <property name="defaultscenarioid">eme_server_tutor</property>
+  <property name="defaultscenarioid">chat_tutor</property>
 
   <path-action name="ChatModule.loadChatChannel" />
 

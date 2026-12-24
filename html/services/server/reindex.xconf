@@ -4,6 +4,6 @@
 	<path-action name="MediaAdminModule.reindexAll" />
 	
 	<permission name="view">
-	  <blank/>
+		<userprofile property="api-manage-list" equals="true"/>
 	</permission>
 </page>
